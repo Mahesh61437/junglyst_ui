@@ -4,12 +4,15 @@ import { OrderService } from '../services/OrderService';
 import { Package, Truck, CheckCircle, Clock, ArrowLeft, MapPin, ExternalLink, ShieldCheck } from 'lucide-react';
 import { getImageUrl } from '../utils/imageUtils';
 import SocialLinks from '../components/SocialLinks';
+import PickupDetails from '../components/pickup/PickupDetails';
+import { pickupCoverage, shippingLabel } from '../utils/pickup';
 
 const SUB_STATUS_META = {
   pending:           { label: 'Awaiting Payment',  color: '#6b7280', bg: '#f3f4f6' },
   placed:            { label: 'Order Received',    color: '#1d4ed8', bg: '#dbeafe' },
   confirmed:         { label: 'Confirmed',         color: '#854d0e', bg: '#fef9c3' },
   packing:           { label: 'Being Packed',      color: '#c2410c', bg: '#fff7ed' },
+  ready_for_pickup:  { label: 'Ready for Pick-up', color: '#065f46', bg: '#d1fae5' },
   shipped:           { label: 'Shipped',           color: '#065f46', bg: '#d1fae5' },
   in_transit:        { label: 'In Transit',        color: '#065f46', bg: '#d1fae5' },
   out_for_delivery:  { label: 'Out for Delivery', color: '#14532d', bg: '#dcfce7' },
@@ -21,7 +24,9 @@ const SUB_STATUS_META = {
 
 // Ordered sub-order stages for the per-seller mini-timeline
 const SUB_ORDER_STAGES = ['placed', 'confirmed', 'packing', 'shipped', 'in_transit', 'out_for_delivery', 'delivered'];
+const PICKUP_STAGES = ['placed', 'confirmed', 'ready_for_pickup', 'delivered'];
 const STAGE_LABELS = {
+  ready_for_pickup: 'Ready to Collect',
   placed: 'Received', confirmed: 'Confirmed', packing: 'Packing',
   shipped: 'Shipped', in_transit: 'In Transit', out_for_delivery: 'Out for Delivery', delivered: 'Delivered',
 };
@@ -44,7 +49,8 @@ function SubOrderCard({ so }) {
   const shipment = so.shipment;
   const sellerName = so.seller_name || (so.seller && (so.seller.store_name || so.seller.username));
   const isTerminalNegative = TERMINAL_NEGATIVE.has(so.status);
-  const currentStageIdx = SUB_ORDER_STAGES.indexOf(so.status);
+  const stages = so.fulfilment_method === 'pickup' ? PICKUP_STAGES : SUB_ORDER_STAGES;
+  const currentStageIdx = stages.indexOf(so.status);
 
   return (
     <div style={{
@@ -68,7 +74,7 @@ function SubOrderCard({ so }) {
       {/* Mini stage timeline (only for non-negative terminal states) */}
       {!isTerminalNegative && (
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
-          {SUB_ORDER_STAGES.map((stage, idx) => {
+          {stages.map((stage, idx) => {
             const isDone = currentStageIdx >= idx;
             const isCurrent = currentStageIdx === idx;
             return (
@@ -85,7 +91,7 @@ function SubOrderCard({ so }) {
                     {STAGE_LABELS[stage]}
                   </span>
                 </div>
-                {idx < SUB_ORDER_STAGES.length - 1 && (
+                {idx < stages.length - 1 && (
                   <div style={{ width: '24px', height: '2px', backgroundColor: currentStageIdx > idx ? '#10b981' : '#e2e8f0', flexShrink: 0, margin: '0 2px', marginBottom: '14px' }} />
                 )}
               </div>
@@ -93,6 +99,8 @@ function SubOrderCard({ so }) {
           })}
         </div>
       )}
+
+      <PickupDetails subOrder={so} />
 
       {/* Items */}
       {so.items && so.items.length > 0 && (
@@ -195,6 +203,8 @@ export default function OrderTracking() {
 
   const ACTIVE_AFTER_CONFIRM = ['confirmed', 'processing', 'shipped', 'delivered'];
   const ACTIVE_AFTER_PROCESSING = ['processing', 'shipped', 'delivered'];
+  const allPickup = pickupCoverage(order) === 'all';
+  const everySubOrder = (...statuses) => (order.sub_orders || []).every(so => statuses.includes(so.status));
   const steps = [
     {
       label: 'Payment Confirmed',
@@ -207,14 +217,14 @@ export default function OrderTracking() {
       active: ACTIVE_AFTER_PROCESSING.includes(order.status),
     },
     {
-      label: 'Shipped',
-      icon: <Truck size={20} />,
-      active: ['shipped', 'delivered'].includes(order.status),
+      label: allPickup ? 'Ready to Collect' : 'Shipped',
+      icon: allPickup ? <Package size={20} /> : <Truck size={20} />,
+      active: allPickup ? everySubOrder('ready_for_pickup', 'delivered') : ['shipped', 'delivered'].includes(order.status),
     },
     {
-      label: 'Delivered',
+      label: allPickup ? 'Collected' : 'Delivered',
       icon: <CheckCircle size={20} />,
-      active: order.status === 'delivered',
+      active: allPickup ? everySubOrder('delivered') : order.status === 'delivered',
     },
   ];
 
@@ -276,7 +286,7 @@ export default function OrderTracking() {
              {/* Delivery address */}
              <div style={{ paddingTop: '0.5rem' }}>
                 <h4 style={{ fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '1rem', color: 'var(--brand-gold)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                   <MapPin size={16} /> Delivery Address
+                   <MapPin size={16} /> {pickupCoverage(order) === 'all' ? 'Your Contact Details' : 'Delivery Address'}
                 </h4>
                 <div style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.8 }}>
                    <strong>{order.shipping_address?.full_name}</strong><br />
@@ -334,7 +344,7 @@ export default function OrderTracking() {
                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: '#64748b' }}>
                     <span>Thermal Logistics</span>
                     <span style={{ fontWeight: 700, color: parseFloat(order.shipping_fee) === 0 ? '#10b981' : 'inherit' }}>
-                       {parseFloat(order.shipping_fee) === 0 ? 'COMPLIMENTARY' : `₹${parseFloat(order.shipping_fee).toLocaleString()}`}
+                       {shippingLabel(order.shipping_fee, pickupCoverage(order))}
                     </span>
                  </div>
               </div>

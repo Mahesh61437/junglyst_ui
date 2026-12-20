@@ -10,6 +10,9 @@ import { getImageUrl } from '../utils/imageUtils';
 import { useRegion } from '../context/RegionContext';
 import { findState } from '../utils/deliveryRegion';
 import { load } from '@cashfreepayments/cashfree-js';
+import PickupChoice from '../components/pickup/PickupChoice';
+import { usePickupChoice } from '../components/pickup/usePickupChoice';
+import { applyPickup, shippingLabel } from '../utils/pickup';
 import { trackEvent, trackCheckoutInitiated } from '../utils/analytics';
 
 function loadRazorpayScript() {
@@ -66,7 +69,14 @@ export default function Checkout() {
   // Gateway order IDs stored so polling can query status after modal closes
   const pendingGatewayId = useRef({ cashfree: null, razorpay: null });
 
-  const sellerGroups = cart?.seller_groups || {};
+  // Buyers in the pick-up area may collect from some sellers instead of paying delivery.
+  const {
+    options: pickupOptions, pickupSellerIds, choose: choosePickup,
+  } = usePickupChoice((shipping.pincode || '').trim(), Object.keys(cart?.seller_groups || {}));
+  // The cart as this order will be charged.
+  const orderCart = applyPickup(cart, pickupSellerIds);
+  const sellerGroups = orderCart?.seller_groups || {};
+  const allPickup = pickupSellerIds.length > 0 && pickupSellerIds.length === Object.keys(sellerGroups).length;
   const deliveryBlocked = cart?.delivery_blocked;
   // Rows the server cart still holds but stock can't fulfil. They never appear in
   // seller_groups, so they must be listed separately here — checkout posts
@@ -130,7 +140,7 @@ export default function Checkout() {
   }, [cartSignature]);
 
   const discountAmount = coupon ? parseFloat(coupon.discount_amount) : 0;
-  const payableTotal = Math.max(0, (cart?.grand_total || 0) - discountAmount);
+  const payableTotal = Math.max(0, (orderCart?.grand_total || 0) - discountAmount);
 
   // Fire checkout_initiated once when user lands on checkout with a valid cart
   useEffect(() => {
@@ -407,6 +417,7 @@ export default function Checkout() {
       if (shipping.pincode) {
         checkoutData.pincode = shipping.pincode;
       }
+      if (pickupSellerIds.length > 0) checkoutData.pickup_seller_ids = pickupSellerIds;
 
       const response = await OrderService.checkout(checkoutData);
       const { order, razorpay_order_id, amount, mock_payment, gateway } = response;
@@ -858,6 +869,7 @@ export default function Checkout() {
                   || 'Curator';
                 const win = group.shipping_window;
                 const pincodeReady = !!shipping.pincode && shipping.pincode.length === 6;
+                const isPickup = pickupSellerIds.includes(sellerId);
                 return (
                   <div key={sellerId} style={{ border: '1px solid #f1f5f9', borderRadius: '14px', padding: '1rem', backgroundColor: '#fcfdfc' }}>
                     {/* Per-seller header */}
@@ -907,12 +919,20 @@ export default function Checkout() {
                           <>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#15803d' }}>
                               <Truck size={13} />
-                              Ships <strong style={{ color: '#1b2d2a' }}>{win.ships_on}</strong>
+                              {isPickup ? 'Ready to collect' : 'Ships'} <strong style={{ color: '#1b2d2a' }}>{win.ships_on}</strong>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#15803d' }}>
-                              <Calendar size={13} />
-                              Est. delivery <strong style={{ color: '#1b2d2a' }}>{pincodeReady ? win.estimated_delivery : 'enter pincode for ETA'}</strong>
-                            </div>
+                            {isPickup && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#15803d' }}>
+                                <Calendar size={13} />
+                                Expected delivery <strong style={{ color: '#1b2d2a' }}>Self pick-up</strong>
+                              </div>
+                            )}
+                            {!isPickup && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: '#15803d' }}>
+                                <Calendar size={13} />
+                                Est. delivery <strong style={{ color: '#1b2d2a' }}>{pincodeReady ? win.estimated_delivery : 'enter pincode for ETA'}</strong>
+                              </div>
+                            )}
                             {win.on_break && (
                               <div style={{ fontSize: '0.7rem', color: '#92400e', backgroundColor: '#fef3c7', padding: '0.3rem 0.5rem', borderRadius: '6px', marginTop: '0.2rem' }}>
                                 Curator is on a break today — order will dispatch on their next shipping day.
@@ -924,6 +944,17 @@ export default function Checkout() {
                         <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Shipping date unavailable.</div>
                       )}
                     </div>
+
+                    {pickupOptions[sellerId] && (
+                      <PickupChoice
+                        sellerId={sellerId}
+                        storeName={storeName}
+                        option={pickupOptions[sellerId]}
+                        isPickup={isPickup}
+                        deliveryFee={cart.seller_groups[sellerId].shipping_fee}
+                        onChange={choosePickup}
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -943,8 +974,8 @@ export default function Checkout() {
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: '#64748b' }}>
                   <span>Shipping</span>
-                  <span style={{ fontWeight: 700, color: cart.shipping_total === 0 ? '#10b981' : '#1b2d2a' }}>
-                    {cart.shipping_total === 0 ? 'COMPLIMENTARY' : `₹${cart.shipping_total}`}
+                  <span style={{ fontWeight: 700, color: orderCart.shipping_total === 0 ? '#10b981' : '#1b2d2a' }}>
+                    {shippingLabel(orderCart.shipping_total, allPickup ? 'all' : 'none')}
                   </span>
                 </div>
               </div>
@@ -1126,7 +1157,7 @@ export default function Checkout() {
                   <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginBottom: '0.4rem' }}>
                     <span>{storeName} shipping</span>
                     <span style={{ fontWeight: 700, color: group.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                      {group.shipping_fee === 0 ? 'FREE' : `₹${group.shipping_fee}`}
+                      {pickupSellerIds.includes(sid) ? 'SELF PICK-UP' : group.shipping_fee === 0 ? 'FREE' : `₹${group.shipping_fee}`}
                     </span>
                   </div>
                 );
@@ -1137,7 +1168,7 @@ export default function Checkout() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.6rem', paddingTop: '0.6rem', borderTop: '2px solid #000' }}>
                 <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1b2d2a' }}>You'll be charged</span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 900, color: '#1b2d2a' }}>₹{cart.grand_total.toLocaleString()}</span>
+                <span style={{ fontSize: '1.2rem', fontWeight: 900, color: '#1b2d2a' }}>₹{orderCart.grand_total.toLocaleString()}</span>
               </div>
             </div>
 

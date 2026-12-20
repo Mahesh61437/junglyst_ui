@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { getImageUrl } from '../utils/imageUtils';
 import SocialLinks from '../components/SocialLinks';
+import PickupDetails from '../components/pickup/PickupDetails';
+import { pickupCoverage, shippingLabel } from '../utils/pickup';
 
 export default function Success() {
   const location = useLocation();
@@ -84,6 +86,8 @@ export default function Success() {
   }
 
   const shippingAddress = order.shipping_address || {};
+  const coverage = pickupCoverage(order);
+  const allPickup = coverage === 'all';
 
   return (
     <div className="container" style={{ padding: '4rem 1rem 8rem' }}>
@@ -165,7 +169,7 @@ export default function Success() {
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '1rem', borderBottom: '1px solid #f1f5f9', marginBottom: '1rem' }}>
                 <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Shipping</span>
                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: order.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                  {order.shipping_fee === 0 ? 'COMPLIMENTARY' : `₹${order.shipping_fee}`}
+                  {shippingLabel(order.shipping_fee, coverage)}
                 </span>
               </div>
 
@@ -182,18 +186,24 @@ export default function Success() {
 
             {/* Delivery Timeline */}
             <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '16px', border: '1px solid #f1f5f9' }}>
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, textTransform: 'uppercase', color: '#1b2d2a', marginTop: 0, marginBottom: '1.5rem' }}>Estimated Delivery</h3>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, textTransform: 'uppercase', color: '#1b2d2a', marginTop: 0, marginBottom: '1.5rem' }}>{allPickup ? 'Expected Delivery' : 'Estimated Delivery'}</h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', backgroundColor: '#fffbeb', borderRadius: '12px', border: '1px solid #fde68a' }}>
                 <Calendar size={20} color="#d97706" />
                 <div>
-                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', margin: 0 }}>Expected Arrival</p>
-                  <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1b2d2a', margin: '0.25rem 0 0 0' }}>{getEstimatedDelivery()}</p>
+                  <p style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', margin: 0 }}>{allPickup ? 'Expected Delivery' : 'Expected Arrival'}</p>
+                  <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1b2d2a', margin: '0.25rem 0 0 0' }}>{allPickup ? 'Self pick-up' : getEstimatedDelivery()}</p>
                 </div>
               </div>
               <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '1rem', lineHeight: 1.6 }}>
                 <Leaf size={12} style={{ display: 'inline', marginRight: '0.25rem' }} />
-                Typical delivery: 3-5 business days from preparation. Climate-controlled transit ensures specimen vitality.
+                {allPickup
+                  ? 'We will email you when your order is ready to collect.'
+                  : 'Typical delivery: 3-5 business days from preparation. Climate-controlled transit ensures specimen vitality.'}
+                {coverage === 'some' && ' Items you chose to collect are self pick-up.'}
               </p>
+              {(order.pickup_points || order.sub_orders || []).map(point => (
+                <PickupDetails key={point.sub_order_number} subOrder={point} />
+              ))}
             </div>
           </div>
 
@@ -201,7 +211,7 @@ export default function Success() {
           <div>
             {/* Delivery Address */}
             <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '16px', marginBottom: '2rem', border: '1px solid #f1f5f9' }}>
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, textTransform: 'uppercase', color: '#1b2d2a', marginTop: 0, marginBottom: '1.5rem' }}>Delivery Address</h3>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, textTransform: 'uppercase', color: '#1b2d2a', marginTop: 0, marginBottom: '1.5rem' }}>{allPickup ? 'Your Contact Details' : 'Delivery Address'}</h3>
               
               <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
                 <MapPin size={20} color="#10b981" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
@@ -275,8 +285,8 @@ export default function Success() {
             {[
               { icon: Package, title: 'Preparation', desc: 'Quarantine & health screening', status: 'in-progress', color: 'var(--brand-gold)' },
               { icon: Clock, title: 'Processing', desc: 'Thermal packaging setup', status: 'pending', color: '#94a3b8' },
-              { icon: Truck, title: 'Dispatch', desc: 'Climate-controlled transit', status: 'pending', color: '#94a3b8' },
-              { icon: Leaf, title: 'Delivery', desc: 'Arrival at your doorstep', status: 'pending', color: '#94a3b8' },
+              { icon: Truck, title: allPickup ? 'Ready for Pick-up' : 'Dispatch', desc: allPickup ? 'We email you when it is ready' : 'Climate-controlled transit', status: 'pending', color: '#94a3b8' },
+              { icon: Leaf, title: allPickup ? 'Self Pick-up' : 'Delivery', desc: allPickup ? 'Collect from the grower' : 'Arrival at your doorstep', status: 'pending', color: '#94a3b8' },
             ].map((step, idx) => (
               <div key={idx} style={{ textAlign: 'center', position: 'relative' }}>
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>

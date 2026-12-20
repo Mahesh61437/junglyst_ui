@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DeliveryRegionsPanel from '../components/DeliveryRegionsPanel';
+import PickupBadge from '../components/pickup/PickupBadge';
+import BuyerContact from '../components/pickup/BuyerContact';
 import ServiceRequestsAlert from '../components/services/ServiceRequestsAlert';
 import { useServiceRequestSummary } from '../components/services/useServiceRequestSummary';
 import StockPriceSync from '../components/StockPriceSync';
@@ -29,7 +31,7 @@ const paymentStyle = (s) => PAYMENT_STYLES[s] || { bg: '#f1f5f9', fg: '#475569' 
 // value in orders.models.SubOrderStatus belongs to exactly one group.
 const ORDER_TABS = [
   { id: 'all',              label: 'All',              statuses: null },
-  { id: 'pending',          label: 'Pending',          statuses: ['pending', 'placed', 'confirmed', 'packing'] },
+  { id: 'pending',          label: 'Pending',          statuses: ['pending', 'placed', 'confirmed', 'packing', 'ready_for_pickup'] },
   { id: 'transit',          label: 'In Transit',       statuses: ['booked', 'shipped', 'in_transit'] },
   { id: 'out_for_delivery', label: 'Out for Delivery', statuses: ['out_for_delivery'] },
   { id: 'delivered',        label: 'Delivered',        statuses: ['delivered'] },
@@ -832,6 +834,7 @@ export default function SuperAdminDashboard() {
     { value: 'placed',            label: 'Placed' },
     { value: 'confirmed',         label: 'Confirmed' },
     { value: 'packing',           label: 'Packing' },
+    { value: 'ready_for_pickup',  label: 'Ready for Pick-up' },
     { value: 'booked',            label: 'Courier Booked' },
     { value: 'booking_failed',    label: 'Booking Failed' },
     { value: 'shipped',           label: 'Shipped' },
@@ -1156,7 +1159,7 @@ export default function SuperAdminDashboard() {
     if (!orderQuery) return true;
     return [
       o.order_number, o.master_order_number, o.seller_name, o.seller_contact,
-      o.user__phone, o.guest_phone, o.user__email, o.guest_email,
+      o.user__phone, o.guest_phone, o.user__email, o.guest_email, o.buyer_name, o.buyer_phone,
     ].some(v => (v || '').toLowerCase().includes(orderQuery));
   });
 
@@ -1245,6 +1248,9 @@ export default function SuperAdminDashboard() {
               {serviceSummary?.new_requests > 0 && (
                 <span aria-label={`${serviceSummary.new_requests} new requests`} style={{ background: '#dc2626', color: 'white', borderRadius: '999px', minWidth: '1.4rem', height: '1.4rem', padding: '0 0.4rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem' }}>{serviceSummary.new_requests}</span>
               )}
+            </button>
+            <button onClick={() => navigate('/super-admin/self-pickup')} style={{ padding: '0.5rem 1rem', borderRadius: '8px', backgroundColor: '#be185d', color: 'white', border: 'none', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700 }}>
+              SELF PICK-UP
             </button>
             <button onClick={() => navigate('/super-admin/settings')} style={{ padding: '0.5rem 1rem', borderRadius: '8px', backgroundColor: '#475569', color: 'white', border: 'none', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700 }}>
               SETTINGS
@@ -1835,6 +1841,7 @@ export default function SuperAdminDashboard() {
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                               <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '0.95rem' }}>#{order.order_number}</div>
+                              <PickupBadge method={order.fulfilment_method} />
                               {order.order_type === 'service' && <CustomOrderTag />}
                               <Link
                                 to={`/orders/${order.id}`}
@@ -1862,7 +1869,7 @@ export default function SuperAdminDashboard() {
                               <IndianRupee size={14} /> <span style={{ color: 'var(--text-primary)', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.75rem' }}>Paid via: {order.payment_gateway || '—'}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
-                              <User size={14} /> <span style={{ color: 'var(--text-primary)', wordBreak: 'break-all' }}>{order.user__phone || order.guest_phone || order.user__email || order.guest_email || 'Unknown'}</span>
+                              <User size={14} /> <span style={{ color: 'var(--text-primary)' }}><BuyerContact order={order} /></span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
                               <Store size={14} /> <span style={{ color: 'var(--text-primary)', wordBreak: 'break-all' }}>Seller: {order.seller_name} ({order.seller_contact})</span>
@@ -1945,8 +1952,8 @@ export default function SuperAdminDashboard() {
                               </div>
                             </td>
                             <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}>{new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                            <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}>{order.user__phone || order.guest_phone || order.user__email || order.guest_email || 'Unknown'}</td>
-                            <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}>{order.seller_name}</td>
+                            <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}><BuyerContact order={order} /></td>
+                            <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}>{order.seller_name} <PickupBadge method={order.fulfilment_method} /></td>
                             <td style={{ padding: '1.25rem', color: 'var(--text-secondary)' }}>{order.seller_contact}</td>
                             <td style={{ padding: '1.25rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.75rem' }}>
                               {order.payment_gateway || '—'}
@@ -2023,8 +2030,8 @@ export default function SuperAdminDashboard() {
                           </div>
                         </td>
                         <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}>{new Date(order.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                        <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}>{order.user__phone || order.guest_phone || order.user__email || order.guest_email || 'Unknown'}</td>
-                        <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}>{order.seller_name}</td>
+                        <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}><BuyerContact order={order} /></td>
+                        <td style={{ padding: '1rem 1.25rem', color: 'var(--text-secondary)' }}>{order.seller_name} <PickupBadge method={order.fulfilment_method} /></td>
                         <td style={{ padding: '1rem 1.25rem' }}>
                           <span style={{ backgroundColor: paymentStyle(order.payment_status).bg, color: paymentStyle(order.payment_status).fg, padding: '0.25rem 0.75rem', borderRadius: '50px', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>
                             {order.payment_status_label || order.payment_status}
@@ -2133,7 +2140,7 @@ export default function SuperAdminDashboard() {
                                 #{order.order_number}
                               </td>
                               <td style={{ padding: '0.75rem 0.5rem', color: '#64748b', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
-                                {order.sub_order_number}
+                                {order.sub_order_number} <PickupBadge method={order.fulfilment_method} />
                               </td>
                               <td style={{ padding: '0.75rem 0.5rem' }}>
                                 <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', padding: '0.15rem 0.5rem', borderRadius: '50px', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>
