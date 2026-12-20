@@ -4,6 +4,7 @@ import api from '../services/api';
 import { Package, Truck, CheckCircle, Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag, MapPin, Eye, CalendarDays, Navigation, Users } from 'lucide-react';
 import { useScrollRestoration } from '../utils/useScrollRestoration';
 import Pagination from '../components/Pagination';
+import PickupDetails from '../components/pickup/PickupDetails';
 import SocialLinks from '../components/SocialLinks';
 import BookingStatusPill from '../components/workshops/BookingStatusPill';
 import MyQuotes from '../components/services/MyQuotes';
@@ -20,6 +21,7 @@ const STATUS_META = {
   // Sub-order statuses (overlap with master where applicable)
   placed:            { label: 'Order Received',     color: '#1d4ed8', bg: '#dbeafe' },
   packing:           { label: 'Being Packed',       color: '#c2410c', bg: '#fff7ed' },
+  ready_for_pickup:  { label: 'Ready for Pick-up',  color: '#065f46', bg: '#d1fae5' },
   shipped:           { label: 'Shipped',            color: '#065f46', bg: '#d1fae5' },
   in_transit:        { label: 'In Transit',         color: '#065f46', bg: '#d1fae5' },
   out_for_delivery:  { label: 'Out for Delivery',  color: '#14532d', bg: '#dcfce7' },
@@ -68,6 +70,8 @@ function SubOrderCard({ so }) {
         </div>
         <StatusBadge status={so.status} />
       </div>
+
+      <PickupDetails subOrder={so} />
 
       {/* Items */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: (shipment || so.awb_number) ? '1rem' : 0 }}>

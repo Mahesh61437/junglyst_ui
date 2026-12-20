@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import WorkshopTrackCard from '../components/workshops/WorkshopTrackCard';
+import PickupDetails from '../components/pickup/PickupDetails';
+import { pickupCoverage } from '../utils/pickup';
 import { Truck, Package, CheckCircle, Clock, Search, ArrowLeft } from 'lucide-react';
 
 const STATUS_META = {
@@ -9,6 +11,7 @@ const STATUS_META = {
   placed: { label: 'Order Placed', color: '#1d4ed8', bg: '#dbeafe' },
   confirmed: { label: 'Confirmed', color: '#854d0e', bg: '#fef9c3' },
   packing: { label: 'Being Packed', color: '#c2410c', bg: '#fff7ed' },
+  ready_for_pickup: { label: 'Ready for Pick-up', color: '#065f46', bg: '#d1fae5' },
   shipped: { label: 'Shipped', color: '#065f46', bg: '#d1fae5' },
   in_transit: { label: 'In Transit', color: '#065f46', bg: '#d1fae5' },
   out_for_delivery: { label: 'Out for Delivery', color: '#14532d', bg: '#dcfce7' },
@@ -53,6 +56,8 @@ function SubOrderCard({ so }) {
         </div>
         <StatusBadge status={so.status} />
       </div>
+
+      <PickupDetails subOrder={so} />
 
       {so.items && so.items.length > 0 && (
         <div style={{
@@ -150,8 +155,18 @@ export default function TrackOrder() {
     }
   };
 
+  const pickupSteps = () => {
+    const reached = (...statuses) => orderData.sub_orders.every(so => statuses.includes(so.status));
+    return [
+      { label: 'Order Placed', status: 'placed', icon: <Package size={18} />, active: true },
+      { label: 'Processing', status: 'processing', icon: <Clock size={18} />, active: reached('confirmed', 'ready_for_pickup', 'delivered') },
+      { label: 'Ready to Collect', status: 'ready_for_pickup', icon: <Package size={18} />, active: reached('ready_for_pickup', 'delivered') },
+      { label: 'Collected', status: 'delivered', icon: <CheckCircle size={18} />, active: reached('delivered') },
+    ];
+  };
+
   const steps = orderData
-    ? [
+    ? pickupCoverage(orderData) === 'all' ? pickupSteps() : [
         { label: 'Order Placed', status: 'placed', icon: <Package size={18} />, active: true },
         { label: 'Processing', status: 'processing', icon: <Clock size={18} />, active: ['processing', 'shipped', 'delivered', 'in_transit', 'out_for_delivery'].includes(orderData.status) },
         { label: 'In Transit', status: 'shipped', icon: <Truck size={18} />, active: ['shipped', 'delivered', 'in_transit', 'out_for_delivery'].includes(orderData.status) },
