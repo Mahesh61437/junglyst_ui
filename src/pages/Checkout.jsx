@@ -945,6 +945,11 @@ export default function Checkout() {
                       )}
                     </div>
 
+                    {!pickupOptions[sellerId] && Object.keys(pickupOptions).length > 0 && (
+                      <p style={{ margin: '0.6rem 0 0', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+                        Online delivery only. Self pick-up isn't available from this seller at your PIN code.
+                      </p>
+                    )}
                     {pickupOptions[sellerId] && (
                       <PickupChoice
                         sellerId={sellerId}

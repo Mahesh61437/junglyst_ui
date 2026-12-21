@@ -87,6 +87,7 @@ function SellerPickupRow({ row }) {
   const [savedEnabled, setSavedEnabled] = useState(row.is_enabled);
   const [enabled, setEnabled] = useState(row.is_enabled);
   const [address, setAddress] = useState(row.address || row.suggested_address);
+  const [pincode, setPincode] = useState(row.pincode || row.suggested_pincode);
   const [instructions, setInstructions] = useState(row.instructions);
   const [contactName, setContactName] = useState(row.contact_name || row.suggested_contact_name);
   const [contactPhone, setContactPhone] = useState(row.contact_phone || row.suggested_contact_phone);
@@ -99,7 +100,7 @@ function SellerPickupRow({ row }) {
     e.preventDefault();
     save(async () => {
       const response = await api.patch(`/sellers/self-pickup/sellers/${id}/`, {
-        is_enabled: enabled, address, instructions,
+        is_enabled: enabled, address, pincode: pincode.trim(), instructions,
         contact_name: contactName, contact_phone: contactPhone, map_link: mapLink.trim(),
       });
       setContactSaved(Boolean(response.data.contact_phone));
@@ -124,6 +125,9 @@ function SellerPickupRow({ row }) {
           </label>
           <label style={labelStyle} htmlFor={`address-${id}`}>Pick-up address (shown to buyers)</label>
           <textarea id={`address-${id}`} rows={2} maxLength={500} value={address} onChange={e => setAddress(e.target.value)} style={inputStyle} />
+          <label style={labelStyle} htmlFor={`pincode-${id}`}>Pick-up PIN code</label>
+          <input id={`pincode-${id}`} inputMode="numeric" maxLength={6} value={pincode} onChange={e => setPincode(e.target.value)} style={inputStyle} />
+          <p style={{ margin: '0.3rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>Only buyers in the same area (same first 3 digits) are offered pick-up from this seller.</p>
           <label style={labelStyle} htmlFor={`instructions-${id}`}>Timings and instructions (optional)</label>
           <input id={`instructions-${id}`} maxLength={500} value={instructions} onChange={e => setInstructions(e.target.value)} style={inputStyle} />
           <label style={labelStyle} htmlFor={`contact-name-${id}`}>Contact name (shown to buyers)</label>

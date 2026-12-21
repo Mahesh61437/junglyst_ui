@@ -10,7 +10,7 @@ const optionStyle = (selected) => ({
 /** Delivery or self pick-up, for one seller's part of the order. */
 export default function PickupChoice({ sellerId, storeName, option, isPickup, deliveryFee, onChange }) {
   const choices = [
-    { value: false, label: 'Delivery', price: deliveryFee ? `₹${deliveryFee}` : 'Free' },
+    { value: false, label: 'Online delivery', price: deliveryFee ? `₹${deliveryFee}` : 'Free' },
     { value: true, label: 'Self pick-up', price: 'Free' },
   ];
   return (
