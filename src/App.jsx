@@ -29,6 +29,7 @@ import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import GstManagement from './pages/GstManagement';
 import SuperAdminShippingFees from './pages/SuperAdminShippingFees';
 import SuperAdminSettings from './pages/SuperAdminSettings';
+import SuperAdminSelfPickup from './pages/SuperAdminSelfPickup';
 import SuperAdminCoupons from './pages/SuperAdminCoupons';
 import SuperAdminWorkshops from './pages/SuperAdminWorkshops';
 import Services from './pages/Services';
@@ -145,6 +146,7 @@ function App() {
               <Route path="/super-admin/gst" element={<GstManagement />} />
               <Route path="/super-admin/shipping-fees" element={<SuperAdminShippingFees />} />
               <Route path="/super-admin/settings" element={<SuperAdminSettings />} />
+              <Route path="/super-admin/self-pickup" element={<SuperAdminSelfPickup />} />
               <Route path="/super-admin/coupons" element={<SuperAdminCoupons />} />
               <Route path="/super-admin/workshops" element={<SuperAdminWorkshops />} />
               <Route path="/super-admin/services" element={<SuperAdminServices />} />

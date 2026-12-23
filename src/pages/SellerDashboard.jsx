@@ -18,6 +18,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
 import NaturalLogo from '../components/NaturalLogo';
+import SellerPickupOrders from '../components/pickup/SellerPickupOrders';
 import ItemizedInvoiceModal from '../components/ItemizedInvoiceModal';
 import SellerWorkshopBookings from '../components/workshops/SellerWorkshopBookings';
 import SellerServiceRequests from '../components/services/SellerServiceRequests';
@@ -2454,19 +2455,22 @@ export default function SellerDashboard() {
                 // Shipped   : courier physically collected the package (picked_up / in_transit / ofd)
                 // Delivered : final state
                 // Failed    : delivery failed, cancelled, RTO
+                // Self pick-up orders have their own panel; the table below is the courier flow.
+                const pickupOrders = orders.filter(o => o.fulfilment_method === 'pickup');
+                const courierOrders = orders.filter(o => o.fulfilment_method !== 'pickup');
                 const isPending = o => ['placed', 'confirmed', 'packing'].includes(o.status);
                 const isBooking = o => ['booked', 'booking_failed'].includes(o.status);
                 const isShipped = o => ['shipped', 'in_transit', 'out_for_delivery'].includes(o.status);
                 const isDelivered = o => o.status === 'delivered';
                 const isFailed = o => ['delivery_failed', 'doa_raised', 'cancelled'].includes(o.status);
 
-                const pendingCount = orders.filter(isPending).length;
-                const bookingCount = orders.filter(isBooking).length;
-                const shippedCount = orders.filter(isShipped).length;
-                const deliveredCount = orders.filter(isDelivered).length;
-                const failedCount = orders.filter(isFailed).length;
+                const pendingCount = courierOrders.filter(isPending).length;
+                const bookingCount = courierOrders.filter(isBooking).length;
+                const shippedCount = courierOrders.filter(isShipped).length;
+                const deliveredCount = courierOrders.filter(isDelivered).length;
+                const failedCount = courierOrders.filter(isFailed).length;
 
-                let filteredOrders = [...orders];
+                let filteredOrders = [...courierOrders];
                 if (orderFilter === 'pending') filteredOrders = filteredOrders.filter(isPending);
                 if (orderFilter === 'booking') filteredOrders = filteredOrders.filter(isBooking);
                 if (orderFilter === 'shipped') filteredOrders = filteredOrders.filter(isShipped);
@@ -2485,7 +2489,7 @@ export default function SellerDashboard() {
                 const groupedByDate = Object.entries(groups).sort((a, b) => new Date(b[1][0].created_at) - new Date(a[1][0].created_at));
 
                 const filterTabs = [
-                  { key: 'all', label: 'All', count: orders.length, color: '#6366f1' },
+                  { key: 'all', label: 'All', count: courierOrders.length, color: '#6366f1' },
                   { key: 'pending', label: 'Pending', count: pendingCount, color: '#f59e0b' },
                   { key: 'booking', label: 'Booking Courier', count: bookingCount, color: '#8b5cf6' },
                   { key: 'shipped', label: 'Shipped', count: shippedCount, color: '#3b82f6' },
@@ -2510,6 +2514,11 @@ export default function SellerDashboard() {
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+
+                    <SellerPickupOrders
+                      orders={pickupOrders}
+                      onUpdated={updated => setOrders(prev => prev.map(o => o.id === updated.id ? updated : o))}
+                    />
 
                     {/* ── Status filter tabs ── */}
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
