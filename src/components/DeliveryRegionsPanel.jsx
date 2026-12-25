@@ -1,24 +1,21 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ChevronDown, MapPin, Tags } from 'lucide-react';
 import api from '../services/api';
 import { useRegion } from '../context/RegionContext';
 import { getApiErrorMessage } from '../utils/apiError';
+import ShippingPriceGrid from './ShippingPriceGrid';
 import { REGION_LABELS } from '../utils/deliveryRegion';
-
-const MAX_REGION_FEE = 5000;
+import { changedFields } from '../utils/changedFields';
 
 const REGIONS = [
-  { code: 'south', shipsField: 'ships_to_south', feeField: 'delivery_fee_south', shortLabel: 'South' },
-  { code: 'north', shipsField: 'ships_to_north', feeField: 'delivery_fee_north', shortLabel: 'North' },
-  { code: 'north_east', shipsField: 'ships_to_north_east', feeField: 'delivery_fee_north_east', shortLabel: 'North East' },
+  { code: 'south', shipsField: 'ships_to_south', shortLabel: 'South' },
+  { code: 'north', shipsField: 'ships_to_north', shortLabel: 'North' },
+  { code: 'north_east', shipsField: 'ships_to_north_east', shortLabel: 'North East' },
 ];
 const ALL_REGION_CODES = REGIONS.map(r => r.code);
 
 const toFormState = (data) => ({
-  ...Object.fromEntries(REGIONS.flatMap(r => [
-    [r.shipsField, data[r.shipsField] ?? true],
-    [r.feeField, data[r.feeField] == null ? '' : String(Number(data[r.feeField]))],
-  ])),
+  ...Object.fromEntries(REGIONS.map(r => [r.shipsField, data[r.shipsField] ?? true])),
   excluded_states: data.excluded_states || [],
   // { [categoryId]: regions[] } — only categories narrowed below "all regions"
   category_regions: Object.fromEntries((data.category_regions || []).map(rule => [rule.category_id, rule.regions])),
@@ -41,14 +38,6 @@ function validate(form, statesByRegion, categoryOptions) {
     .flatMap(r => statesByRegion[r.code] || [])
     .filter(state => !form.excluded_states.includes(state.code));
   if (statesByRegion.loaded && deliverable.length === 0) return 'Keep at least one state you deliver to.';
-  for (const r of REGIONS) {
-    const raw = form[r.feeField];
-    if (raw === '') continue;
-    const fee = Number(raw);
-    if (!Number.isInteger(fee) || fee < 0 || fee > MAX_REGION_FEE) {
-      return `${REGION_LABELS[r.code]} delivery fee must be a whole number of rupees between ₹0 and ₹${MAX_REGION_FEE}.`;
-    }
-  }
   const emptyCategory = categoryOptions.find(c => form.category_regions[c.id]?.length === 0);
   if (emptyCategory) return `Choose at least one region for ${emptyCategory.name}.`;
   return null;
@@ -56,10 +45,7 @@ function validate(form, statesByRegion, categoryOptions) {
 
 function toPayload(form) {
   return {
-    ...Object.fromEntries(REGIONS.flatMap(r => [
-      [r.shipsField, form[r.shipsField]],
-      [r.feeField, form[r.feeField] === '' ? null : form[r.feeField]],
-    ])),
+    ...Object.fromEntries(REGIONS.map(r => [r.shipsField, form[r.shipsField]])),
     excluded_states: form.excluded_states,
     category_regions: Object.entries(form.category_regions)
       .filter(([, regions]) => regions.length < ALL_REGION_CODES.length)
@@ -69,8 +55,8 @@ function toPayload(form) {
 
 /**
  * Delivery settings for one seller: regions they deliver to, states inside those
- * regions they don't, per-category region restrictions (e.g. plants to South
- * India only) and an optional flat fee per region (blank → standard slabs).
+ * regions they don't and per-category region restrictions (e.g. plants to South
+ * India only), followed by the shipping price grid.
  *
  * Used by the seller (own profile) and, with `sellerProfileId`, by superadmins.
  * Has its own save button and exposes `saveIfChanged()` through `ref` so a
@@ -157,7 +143,7 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
     setSaving(true);
     setError(null);
     try {
-      const res = await api.patch(endpoint, toPayload(form));
+      const res = await api.patch(endpoint, changedFields(toPayload(form), toPayload(savedForm)));
       applyServerData(res.data);
       setSaved(true);
       return true;
@@ -169,15 +155,20 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
     }
   };
 
+  const priceGridRef = useRef(null);
+
   useImperativeHandle(ref, () => ({
-    saveIfChanged: () => (hasUnsavedChanges ? save() : Promise.resolve(true)),
+    saveIfChanged: async () => {
+      if (hasUnsavedChanges && !(await save())) return false;
+      return (await priceGridRef.current?.saveIfChanged()) ?? true;
+    },
   }));
 
   return (
     <div>
       <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.5rem' }}>Delivery Regions & Fees</label>
       <p style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '0.75rem' }}>
-        Buyers only see products that can be delivered to their state. Untick any states inside a region you can't deliver to. Set a flat delivery fee per region, or leave it blank to use the standard shipping slabs.
+        Buyers only see products that can be delivered to their state. Untick any states inside a region you can't deliver to.
       </p>
 
       {loadError && (
@@ -206,10 +197,10 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
           {REGIONS.map(region => {
             const enabled = form[region.shipsField];
             const regionStates = statesByRegion[region.code];
-            const deliverableCount = regionStates.filter(s => !form.excluded_states.includes(s.code)).length;
+            const deliverableStates = regionStates.filter(s => !form.excluded_states.includes(s.code));
+            const deliverableCount = deliverableStates.length;
             const listOpen = !!openStateLists[region.code];
             const checkboxId = `${idPrefix}-ships-${region.code}`;
-            const feeId = `${idPrefix}-fee-${region.code}`;
             const listId = `${idPrefix}-states-${region.code}`;
             return (
               <div key={region.code} style={{
@@ -229,22 +220,6 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
                       <MapPin size={13} /> {REGION_LABELS[region.code]}
                     </span>
                   </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                    <label htmlFor={feeId} style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: 700 }}>Delivery fee (₹)</label>
-                    <input
-                      id={feeId}
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      max={MAX_REGION_FEE}
-                      step="1"
-                      placeholder="Standard slab"
-                      value={form[region.feeField]}
-                      disabled={!enabled}
-                      onChange={e => applyChange({ [region.feeField]: e.target.value })}
-                      style={{ width: '140px', padding: '0.55rem 0.7rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}
-                    />
-                  </div>
                 </div>
 
                 {enabled && (
@@ -259,24 +234,25 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
                     >
                       {catalogLoading
                         ? 'Loading states…'
-                        : `Delivering to ${deliverableCount} of ${regionStates.length} states · Choose states`}
+                        : `Delivering to ${deliverableCount} of ${regionStates.length} states`}
                       <ChevronDown size={14} style={{ transform: listOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                     </button>
                     {listOpen && (
-                      <fieldset id={listId} style={{ border: 'none', margin: '0.6rem 0 0', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '0.4rem 0.75rem' }}>
+                      <fieldset id={listId} style={{ border: 'none', margin: '0.6rem 0 0', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))', gap: '0.4rem 0.75rem' }}>
                         <legend style={{ fontSize: '0.65rem', color: '#64748b', marginBottom: '0.35rem' }}>
-                          Untick states in {REGION_LABELS[region.code]} you don't deliver to
+                          Untick states in {REGION_LABELS[region.code]} you don't deliver to.
                         </legend>
                         {regionStates.map(state => {
                           const stateId = `${idPrefix}-deliver-${state.code}`;
+                          const delivers = !form.excluded_states.includes(state.code);
                           return (
                             <label key={state.code} htmlFor={stateId} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minHeight: '44px', fontSize: '0.78rem', color: '#1b2d2a', cursor: 'pointer' }}>
                               <input
                                 id={stateId}
                                 type="checkbox"
-                                checked={!form.excluded_states.includes(state.code)}
+                                checked={delivers}
                                 onChange={e => toggleState(state.code, e.target.checked)}
-                                style={{ accentColor: brandColor, width: '15px', height: '15px' }}
+                                style={{ accentColor: brandColor, width: '15px', height: '15px', flexShrink: 0 }}
                               />
                               {state.name}
                             </label>
@@ -315,6 +291,7 @@ export default function DeliveryRegionsPanel({ brandColor, ref, sellerProfileId 
               ? <span role="status" style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 700 }}>Unsaved changes</span>
               : saved && <span role="status" style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>Saved</span>}
           </div>
+          <ShippingPriceGrid ref={priceGridRef} brandColor={brandColor} sellerProfileId={sellerProfileId} />
         </div>
       )}
     </div>
