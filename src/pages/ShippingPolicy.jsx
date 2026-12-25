@@ -42,7 +42,7 @@ export default function ShippingPolicy() {
     <PolicyLayout
       badge="Shipping"
       title="Shipping Policy"
-      updated="May 20, 2026"
+      updated="December 25, 2026"
       summary="How we pack, dispatch, and deliver your botanical specimens across India. Live plants require special handling — please read this carefully."
       relatedLinks={RELATED}
     >
@@ -100,41 +100,17 @@ export default function ShippingPolicy() {
       </Section>
 
       <Section n="3" title="Shipping Charges">
-        <p>Shipping charges are calculated per seller based on the item category and order subtotal from that seller. The exact amount is shown at checkout before payment. Shipping charges are non-refundable except in cases where Junglyst or the Seller is at fault.</p>
-
-        <p style={{ marginTop: '1.25rem', fontWeight: 700, fontSize: '0.9rem' }}>Light items (aquatic plants, stems, mosses, tissue culture)</p>
-        <table style={tableStyle}>
-          <thead>
-            <tr>
-              <th style={thStyle}>Order Subtotal (per seller)</th>
-              <th style={thStyle}>Shipping Fee</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td style={tdStyle}>Below ₹699</td><td style={tdStyle}>₹99</td></tr>
-            <tr><td style={tdAltStyle}>₹699 – ₹998</td><td style={tdAltStyle}>₹49</td></tr>
-            <tr><td style={tdStyle}>₹999 and above</td><td style={tdStyle}><strong style={{ color: '#10b981' }}>FREE</strong></td></tr>
-          </tbody>
-        </table>
-
-        <p style={{ marginTop: '1.75rem', fontWeight: 700, fontSize: '0.9rem' }}>Heavy items (rocks, substrate, soil, driftwood, hardscape)</p>
-        <table style={tableStyle}>
-          <thead>
-            <tr>
-              <th style={thStyle}>Order Subtotal (per seller)</th>
-              <th style={thStyle}>Shipping Fee</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td style={tdStyle}>Below ₹999</td><td style={tdStyle}>₹99</td></tr>
-            <tr><td style={tdAltStyle}>₹999 – ₹2,498</td><td style={tdAltStyle}>₹49</td></tr>
-            <tr><td style={tdStyle}>₹2,499 and above</td><td style={tdStyle}><strong style={{ color: '#10b981' }}>FREE</strong></td></tr>
-          </tbody>
-        </table>
-
+        <p>Each seller sets their own shipping charges, and they are calculated separately for each seller in your cart.</p>
+        <p style={{ marginTop: '1rem' }}>The charge can depend on:</p>
+        <ul style={{ paddingLeft: '1.5rem', marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <li><strong>Where you are:</strong> some sellers charge differently by region or state.</li>
+          <li><strong>What you order:</strong> light items (plants, mosses, isopods) and heavy items (rocks, substrate, driftwood) can be priced differently.</li>
+          <li><strong>How much you order:</strong> some sellers reduce or waive shipping above a certain amount.</li>
+        </ul>
         <Notice type="info">
-          Shipping is calculated independently per seller. If your cart from one seller contains both light and heavy items, the <strong>heavy item thresholds apply to the entire seller sub-order</strong>. A free-shipping nudge will appear on the cart page when you are within ₹200 of the free threshold for any seller.
+          If an order from one seller has both light and heavy items, you pay the <strong>higher of the two charges, once</strong>.
         </Notice>
+        <p style={{ marginTop: '1rem' }}>The exact amount is shown in your cart and at checkout before you pay. Shipping charges are non-refundable except where Junglyst or the seller is at fault.</p>
       </Section>
 
       <Section n="4" title="Botanical Packaging Standards">

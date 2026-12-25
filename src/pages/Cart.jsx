@@ -6,6 +6,7 @@ import SellerNudgeProducts from '../components/SellerNudgeProducts';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { getImageUrl } from '../utils/imageUtils';
+import { shippingFeeLabel } from '../utils/shippingFee';
 
 export default function Cart() {
   const {
@@ -224,8 +225,8 @@ export default function Cart() {
                   <div style={{ marginTop: '1rem', padding: '0.85rem 1rem', backgroundColor: '#f8faf9', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>Shipping from {storeName}</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 800, color: group.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                        {group.shipping_fee === 0 ? 'FREE' : `₹${group.shipping_fee}`}
+                      <span style={{ fontSize: '0.85rem', fontWeight: 800, color: group.shipping_fee === 0 && !group.shipping_pending ? '#10b981' : '#1b2d2a' }}>
+                        {shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
                       </span>
                     </div>
                     {group.shipping_window && (
@@ -321,8 +322,8 @@ export default function Cart() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#64748b', marginTop: '0.3rem' }}>
                       <span>Shipping</span>
-                      <span style={{ fontWeight: 700, color: group.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                        {group.shipping_fee === 0 ? 'FREE' : `₹${group.shipping_fee}`}
+                      <span style={{ fontWeight: 700, color: group.shipping_fee === 0 && !group.shipping_pending ? '#10b981' : '#1b2d2a' }}>
+                        {shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
                       </span>
                     </div>
                   </div>
@@ -331,8 +332,8 @@ export default function Cart() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: '#64748b', marginTop: '0.25rem' }}>
                 <span>Total Shipping</span>
-                <span style={{ fontWeight: 700, color: cart.shipping_total === 0 ? '#10b981' : 'var(--bg-deep)' }}>
-                  {cart.shipping_total === 0 ? 'COMPLIMENTARY' : `₹${cart.shipping_total}`}
+                <span style={{ fontWeight: 700, color: cart.shipping_total === 0 && !cart.shipping_pending ? '#10b981' : 'var(--bg-deep)' }}>
+                  {shippingFeeLabel(cart.shipping_total, cart.shipping_pending, 'COMPLIMENTARY')}
                 </span>
               </div>
             </div>

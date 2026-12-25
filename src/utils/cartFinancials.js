@@ -1,5 +1,6 @@
 // Pure cart rules — no React, so they can be unit tested with node --test.
 import { deliveryForProduct, undeliverableAreaLabel } from './deliveryRegion.js';
+import { itemClasses, needsArea, quoteShipping, ruleFee } from './shippingRates.js';
 
 // ── Shipping window helpers ───────────────────────────────────────────────────
 // shipping_days uses Python/ISO convention: 0=Mon … 6=Sun
@@ -114,23 +115,16 @@ export const MAX_SELLERS = 3;
 export const MAX_ITEM_QUANTITY = 10;
 export const SHIPPING_CONFIG_RETRY_DELAYS_MS = [1000, 3000];
 
-// Shipping fee and nudge are driven by per-seller DB config fetched from the API.
-// configs shape: { [sellerId]: { light?: TierConfig, heavy?: TierConfig, delivery?: DeliveryConfig } }
-// TierConfig: { tier1_max, tier1_fee, tier2_max, tier2_fee, show_nudge_products }
-// DeliveryConfig: { service_regions: string[], excluded_states: string[], region_fees: { [region]: number | null },
+// Shipping fee and nudge come from each seller's price table, fetched from the API.
+// configs shape: { [sellerId]: { delivery?: DeliveryConfig } }
+// DeliveryConfig: { service_regions: string[], excluded_states: string[],
+//                   rates: { [area]: { light: Rule, heavy: Rule } },  ← see shippingRates.js
 //                   product_regions: { [productId]: string[] } }  ← narrower regions for category-restricted products
-
-export function sellerShippingFee(subtotal, config) {
-  if (!config) return 0;
-  if (subtotal < config.tier1_max) return config.tier1_fee;
-  if (subtotal < config.tier2_max) return config.tier2_fee;
-  return 0;
-}
 
 export function nudgeForSeller(subtotal, config, sellerName) {
   if (!config) return { type: 'free', message: `✓ Free shipping from ${sellerName}`, show_products: false };
 
-  const currentFee = sellerShippingFee(subtotal, config);
+  const currentFee = ruleFee(config, subtotal);
 
   if (currentFee === 0) {
     return { type: 'free', message: `✓ Free shipping from ${sellerName}`, show_products: false, current_fee: 0 };
@@ -178,7 +172,6 @@ function withoutAvailabilityFlags({ unavailable, area_blocked, area_label, avail
 // ── Main financials engine ────────────────────────────────────────────────────
 export function calculateFinancials(items = [], deliveryZone = null, configs = {}, deliveryArea = null) {
   if (!Array.isArray(items)) return _empty();
-  const deliveryRegion = deliveryArea?.region || null;
 
   // 1. Flag items that can't be ordered: the seller doesn't deliver to the
   //    buyer's region or has excluded their state, or stock can't fulfil the quantity.
@@ -242,8 +235,7 @@ export function calculateFinancials(items = [], deliveryZone = null, configs = {
         seller: product.seller || {},
         items: [],
         subtotal: 0,
-        has_heavy: false,
-        has_light: false,
+        item_classes: new Set(),
         shipping_fee: 0,
         nudge: null,
         shipping_window: buildShippingWindow(shippingDays, deliveryZone, {
@@ -258,10 +250,7 @@ export function calculateFinancials(items = [], deliveryZone = null, configs = {
     seller_groups[sellerId].items.push(item);
     seller_groups[sellerId].subtotal += price * item.quantity;
 
-    // item_category on the variant drives light/heavy classification
-    const cat = variant.item_category || 'light';
-    if (cat === 'heavy') seller_groups[sellerId].has_heavy = true;
-    if (cat === 'light') seller_groups[sellerId].has_light = true;
+    itemClasses(variant.item_category).forEach(itemClass => seller_groups[sellerId].item_classes.add(itemClass));
   }
 
   // 3. Per-seller shipping + nudge using DB-driven configs
@@ -272,22 +261,22 @@ export function calculateFinancials(items = [], deliveryZone = null, configs = {
     const g = seller_groups[id];
     const storeName = g.seller?.store_name || g.seller?.seller_profile?.store_name || g.seller?.full_name || 'this seller';
     const blocked = deliveryZone === 'E';
-    let cat = 'light';
-    if (g.has_heavy && g.has_light) cat = 'hybrid';
-    else if (g.has_heavy) cat = 'heavy';
-    const sellerConfig = (configs[id] || {})[cat] || null;
-    // A flat fee the seller set for the buyer's region replaces the slab fee.
-    const regionFee = configs[id]?.delivery?.region_fees?.[deliveryRegion] ?? null;
+    const rates = configs[id]?.delivery?.rates;
 
     if (blocked) {
       g.shipping_fee = 0;
       g.nudge = null;
-    } else if (regionFee !== null) {
-      g.shipping_fee = regionFee;
-      g.nudge = regionFee === 0 ? nudgeForSeller(g.subtotal, null, storeName) : null;
+    } else if (needsArea(rates, deliveryArea)) {
+      // The price differs by place and we don't know it yet: unknown, not free
+      g.shipping_fee = 0;
+      g.shipping_pending = true;
+      g.nudge = null;
     } else {
-      g.shipping_fee = sellerShippingFee(g.subtotal, sellerConfig);
-      g.nudge = nudgeForSeller(g.subtotal, sellerConfig, storeName);
+      const { fee, rule, mixed } = quoteShipping(rates, deliveryArea, g.item_classes, g.subtotal);
+      g.shipping_fee = fee;
+      if (fee === 0) g.nudge = nudgeForSeller(g.subtotal, null, storeName);
+      // Only promise a cheaper step when one order-value price decides the fee
+      else g.nudge = mixed || rule.fee !== undefined ? null : nudgeForSeller(g.subtotal, rule, storeName);
     }
   }
 
@@ -297,6 +286,7 @@ export function calculateFinancials(items = [], deliveryZone = null, configs = {
   const total_items = availableItems.reduce((acc, item) => acc + item.quantity, 0);
   // Sum each seller's individual shipping fee (calculated per-seller above)
   shipping_total = sellerIds.reduce((sum, id) => sum + (seller_groups[id].shipping_fee || 0), 0);
+  const shipping_pending = sellerIds.some(id => seller_groups[id].shipping_pending);
 
   return {
     items: adjustedItems,
@@ -304,6 +294,7 @@ export function calculateFinancials(items = [], deliveryZone = null, configs = {
     total_items,
     subtotal,
     shipping_total,
+    shipping_pending,
     grand_total: subtotal + shipping_total,
     seller_groups,
     seller_count: sellerIds.length,

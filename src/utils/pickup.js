@@ -7,13 +7,14 @@ export function applyPickup(cart, pickupSellerIds) {
   let shippingTotal = 0;
   for (const [sellerId, group] of Object.entries(cart.seller_groups || {})) {
     const isPickup = pickupSellerIds.includes(sellerId);
-    sellerGroups[sellerId] = isPickup ? { ...group, shipping_fee: 0, nudge: null } : group;
+    sellerGroups[sellerId] = isPickup ? { ...group, shipping_fee: 0, shipping_pending: false, nudge: null } : group;
     shippingTotal += sellerGroups[sellerId].shipping_fee || 0;
   }
   return {
     ...cart,
     seller_groups: sellerGroups,
     shipping_total: shippingTotal,
+    shipping_pending: Object.values(sellerGroups).some(group => group.shipping_pending),
     grand_total: cart.subtotal + shippingTotal,
   };
 }

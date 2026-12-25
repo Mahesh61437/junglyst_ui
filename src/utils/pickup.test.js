@@ -23,6 +23,11 @@ test('drops shipping only for pick-up sellers', () => {
   assert.equal(cart.seller_groups.a.shipping_fee, 80);
 });
 
+test('a picked-up seller has no pending fee', () => {
+  const pending = { ...cart, seller_groups: { a: { shipping_fee: 0, shipping_pending: true } } };
+  assert.equal(applyPickup(pending, ['a']).shipping_pending, false);
+});
+
 test('charges nothing when every seller is picked up', () => {
   assert.equal(applyPickup(cart, ['a', 'b']).grand_total, 500);
 });

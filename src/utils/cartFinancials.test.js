@@ -13,13 +13,18 @@ function item(id, sellerId, { price = 300, quantity = 1, stock = 10, category = 
   };
 }
 
-function sellerConfig({ regions = ['south', 'north', 'north_east'], excluded = [], fees = {} } = {}) {
+const both = rule => ({ light: rule, heavy: rule });
+const flatPrices = fees => Object.fromEntries(Object.entries(fees).map(([area, fee]) => [area, both({ fee })]));
+
+// `fees` are region prices and `stateFees` state prices; SLABS applies everywhere else
+function sellerConfig({
+  regions = ['south', 'north', 'north_east'], excluded = [], fees = {}, stateFees = {}, everywhere = SLABS,
+} = {}) {
   return {
-    light: SLABS,
     delivery: {
       service_regions: regions,
       excluded_states: excluded,
-      region_fees: { south: null, north: null, north_east: null, ...fees },
+      rates: { all: both(everywhere), ...flatPrices(fees), ...flatPrices(stateFees) },
     },
   };
 }
@@ -66,7 +71,7 @@ describe('delivery area rules', () => {
   });
 
   test('never blocks when delivery info or buyer area is missing', () => {
-    const noDeliveryInfo = calculateFinancials([item(1, 's1')], null, { s1: { light: SLABS } }, HIMACHAL);
+    const noDeliveryInfo = calculateFinancials([item(1, 's1')], null, { s1: {} }, HIMACHAL);
     assert.equal(noDeliveryInfo.unavailable_items.length, 0);
 
     const noArea = calculateFinancials([item(1, 's1')], null, { s1: sellerConfig({ regions: ['south'] }) }, null);
@@ -82,14 +87,14 @@ describe('delivery area rules', () => {
 });
 
 describe('shipping fees', () => {
-  test('uses the slab fee when no regional fee is set', () => {
+  test('uses the order-value price when no region price is set', () => {
     const cart = calculateFinancials([item(1, 's1')], null, { s1: sellerConfig() }, TAMIL_NADU);
     assert.equal(cart.seller_groups.s1.shipping_fee, 99);
     assert.equal(cart.grand_total, 300 + 99);
     assert.match(cart.seller_groups.s1.nudge.message, /drop shipping/);
   });
 
-  test('a regional fee replaces the slab fee for buyers in that region only', () => {
+  test('a region price replaces the All India price for buyers in that region only', () => {
     const configs = { s1: sellerConfig({ fees: { south: 40 } }) };
 
     const south = calculateFinancials([item(1, 's1')], null, configs, TAMIL_NADU);
@@ -100,7 +105,55 @@ describe('shipping fees', () => {
     assert.equal(north.seller_groups.s1.shipping_fee, 99);
   });
 
-  test('a zero regional fee shows free shipping', () => {
+  test('a state price overrides the region price for that state only', () => {
+    const config = sellerConfig({ fees: { south: 40 }, stateFees: { TN: 25 } });
+
+    const tamilNadu = calculateFinancials([item(1, 's1')], null, { s1: config }, TAMIL_NADU);
+    assert.equal(tamilNadu.seller_groups.s1.shipping_fee, 25);
+
+    const kerala = calculateFinancials([item(1, 's1')], null, { s1: config }, KERALA);
+    assert.equal(kerala.seller_groups.s1.shipping_fee, 40);
+  });
+
+  test('a state price applies without a region price, and zero means free', () => {
+    const config = sellerConfig({ stateFees: { TN: 0 } });
+
+    const cart = calculateFinancials([item(1, 's1')], null, { s1: config }, TAMIL_NADU);
+    assert.equal(cart.seller_groups.s1.shipping_fee, 0);
+    assert.equal(cart.seller_groups.s1.nudge.type, 'free');
+  });
+
+  test('waits for the state when a state has its own price', () => {
+    const config = sellerConfig({ fees: { south: 40 }, stateFees: { TN: 25 } });
+    const regionOnly = { region: 'south', stateCode: null, stateName: null };
+
+    const cart = calculateFinancials([item(1, 's1')], null, { s1: config }, regionOnly);
+
+    assert.equal(cart.seller_groups.s1.shipping_pending, true);
+  });
+
+  test('each seller charges its own state price', () => {
+    const first = sellerConfig({ stateFees: { TN: 25 } });
+    const second = sellerConfig({ stateFees: { TN: 70 } });
+
+    const cart = calculateFinancials([item(1, 's1'), item(2, 's2')], null, { s1: first, s2: second }, TAMIL_NADU);
+    assert.equal(cart.shipping_total, 95);
+  });
+
+  test('the fee is pending, not free, until the area is known', () => {
+    const config = sellerConfig({ everywhere: { fee: 0 }, fees: { south: 60 } });
+
+    const unknown = calculateFinancials([item(1, 's1')], null, { s1: config }, null);
+    assert.equal(unknown.seller_groups.s1.shipping_pending, true);
+    assert.equal(unknown.seller_groups.s1.nudge, null);
+    assert.equal(unknown.shipping_pending, true);
+
+    const known = calculateFinancials([item(1, 's1')], null, { s1: config }, TAMIL_NADU);
+    assert.equal(known.seller_groups.s1.shipping_fee, 60);
+    assert.equal(known.shipping_pending, false);
+  });
+
+  test('a zero region price shows free shipping', () => {
     const cart = calculateFinancials([item(1, 's1')], null, { s1: sellerConfig({ fees: { south: 0 } }) }, TAMIL_NADU);
     assert.equal(cart.seller_groups.s1.shipping_fee, 0);
     assert.equal(cart.seller_groups.s1.nudge.type, 'free');

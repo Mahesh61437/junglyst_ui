@@ -13,6 +13,7 @@ import { load } from '@cashfreepayments/cashfree-js';
 import PickupChoice from '../components/pickup/PickupChoice';
 import { usePickupChoice } from '../components/pickup/usePickupChoice';
 import { applyPickup, shippingLabel } from '../utils/pickup';
+import { shippingFeeLabel } from '../utils/shippingFee';
 import { trackEvent, trackCheckoutInitiated } from '../utils/analytics';
 
 function loadRazorpayScript() {
@@ -844,7 +845,7 @@ export default function Checkout() {
                 <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '5px solid var(--brand-gold)', backgroundColor: 'white', flexShrink: 0 }} />
                 <div style={{ flexGrow: 1 }}>
                   <span style={{ fontWeight: 800, color: '#1b2d2a', display: 'block', fontSize: '0.95rem' }}>Secure Payment Processing</span>
-                  <span style={{ color: '#64748b', fontSize: '0.75rem' }}>Powered by Cashfree Payments • Industry-leading encryption</span>
+                  <span style={{ color: '#64748b', fontSize: '0.75rem' }}>Industry-leading encryption</span>
                 </div>
                 <ShieldCheck size={20} color="var(--brand-gold)" />
               </div>
@@ -980,7 +981,9 @@ export default function Checkout() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: '#64748b' }}>
                   <span>Shipping</span>
                   <span style={{ fontWeight: 700, color: orderCart.shipping_total === 0 ? '#10b981' : '#1b2d2a' }}>
-                    {shippingLabel(orderCart.shipping_total, allPickup ? 'all' : 'none')}
+                    {orderCart.shipping_pending
+                      ? shippingFeeLabel(orderCart.shipping_total, true)
+                      : shippingLabel(orderCart.shipping_total, allPickup ? 'all' : 'none')}
                   </span>
                 </div>
               </div>
@@ -1162,7 +1165,7 @@ export default function Checkout() {
                   <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginBottom: '0.4rem' }}>
                     <span>{storeName} shipping</span>
                     <span style={{ fontWeight: 700, color: group.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                      {pickupSellerIds.includes(sid) ? 'SELF PICK-UP' : group.shipping_fee === 0 ? 'FREE' : `₹${group.shipping_fee}`}
+                      {pickupSellerIds.includes(sid) ? 'SELF PICK-UP' : shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
                     </span>
                   </div>
                 );
