@@ -110,7 +110,7 @@ export default function ShippingPolicy() {
         <Notice type="info">
           If an order from one seller has both light and heavy items, you pay the <strong>higher of the two charges, once</strong>.
         </Notice>
-        <p style={{ marginTop: '1rem' }}>The exact amount is shown in your cart and at checkout before you pay. Shipping charges are non-refundable except where Junglyst or the seller is at fault.</p>
+        <p style={{ marginTop: '1rem' }}>The exact amount is calculated and shown at checkout, before you pay. Shipping charges are non-refundable except where Junglyst or the seller is at fault.</p>
       </Section>
 
       <Section n="4" title="Botanical Packaging Standards">

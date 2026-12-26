@@ -225,10 +225,6 @@ function PriceCell({ brandColor, itemClass, areaLabel, cell, onChange }) {
             Below ₹ {amount('tier2_max', 'second order value')} pay ₹ {amount('tier2_fee', 'price below the second order value', MAX_DELIVERY_FEE)}
           </div>
           <div style={{ color: '#10b981', fontWeight: 700 }}>₹{cell.tier2_max || '…'} and above: free</div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minHeight: '44px' }}>
-            <input type="checkbox" checked={cell.show_nudge_products} onChange={e => onChange({ show_nudge_products: e.target.checked })} style={{ accentColor: brandColor }} />
-            Suggest more products in the cart to reach free shipping
-          </label>
         </div>
       )}
     </div>
