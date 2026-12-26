@@ -835,36 +835,6 @@ export default function ProductDetails() {
                 </button>
               </div>
 
-              {/* Free-shipping live nudge — driven by per-seller DB config via CartContext */}
-              {(() => {
-                const sellerId = product?.seller?.id;
-                if (!sellerId) return null;
-                const sellerGroup = cart?.seller_groups?.[sellerId];
-                if (!sellerGroup) return null;
-                const nudge = sellerGroup.nudge;
-                if (!nudge) return null;
-
-                if (nudge.type === 'free') {
-                  return (
-                    <div style={{ padding: '0.6rem 1rem', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Truck size={14} /> Free shipping from this seller unlocked!
-                    </div>
-                  );
-                }
-                if (nudge.to_free > 0 && nudge.to_free <= 200) {
-                  return (
-                    <div style={{ padding: '0.6rem 1rem', borderRadius: '10px', backgroundColor: '#fef9c3', color: '#854d0e', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Truck size={14} /> Add ₹{nudge.to_free} more from this seller for free shipping
-                    </div>
-                  );
-                }
-                return (
-                  <div style={{ padding: '0.6rem 1rem', borderRadius: '10px', backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Truck size={14} /> {nudge.message || 'Free shipping available from this seller'}
-                  </div>
-                );
-              })()}
-
               {/* ── Collapsible Shipping Info ── */}
               {(() => {
                 const isHeavy = selectedVariant?.item_category === 'heavy';

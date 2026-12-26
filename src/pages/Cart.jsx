@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { trackCheckoutInitiated } from '../utils/analytics';
 import { ArrowLeft, ShoppingBag, ShieldCheck, ChevronRight, Star, Package, MapPin, AlertTriangle, CheckCircle, Loader2, Calendar, Truck, Leaf } from 'lucide-react';
-import SellerNudgeProducts from '../components/SellerNudgeProducts';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { getImageUrl } from '../utils/imageUtils';
-import { shippingFeeLabel } from '../utils/shippingFee';
 
 export default function Cart() {
   const {
@@ -42,7 +40,6 @@ export default function Cart() {
   }
 
   const sellerGroups = cart.seller_groups || {};
-  const hasMultipleSellers = Object.keys(sellerGroups).length > 1;
 
   const handlePincodeCheck = async () => {
     if (pincodeInput.length !== 6) return;
@@ -132,37 +129,6 @@ export default function Cart() {
                     </span>
                   </div>
 
-                  {/* Shipping nudge — primary + secondary tier messages */}
-                  {group.nudge && (
-                    <div style={{
-                      backgroundColor: group.nudge.type === 'free' ? '#ecfdf5' : '#f0f9ff',
-                      border: `1px solid ${group.nudge.type === 'free' ? '#6ee7b7' : '#bae6fd'}`,
-                      borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '0.75rem',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {group.nudge.type === 'free'
-                          ? <CheckCircle size={14} color="#10b981" />
-                          : <Package size={14} color="#0284c7" />
-                        }
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: group.nudge.type === 'free' ? '#065f46' : '#075985' }}>
-                          {group.nudge.message}
-                        </span>
-                      </div>
-                      {group.nudge.secondary_message && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.4rem' }}>
-                          <Package size={14} color="#0284c7" style={{ opacity: 0.6 }} />
-                          <span style={{ fontSize: '0.73rem', fontWeight: 600, color: '#0369a1' }}>
-                            {group.nudge.secondary_message}
-                          </span>
-                        </div>
-                      )}
-                      {/* Seller product suggestions */}
-                      {group.nudge.show_products && group.nudge.type !== 'free' && (
-                        <SellerNudgeProducts sellerId={sellerId} sellerName={storeName} sellerSlug={group.seller?.slug || group.seller?.seller_profile?.slug} />
-                      )}
-                    </div>
-                  )}
-
                   {/* Items */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                     {group.items.map((item) => {
@@ -221,27 +187,19 @@ export default function Cart() {
                     })}
                   </div>
 
-                  {/* Per-seller shipping line + next dispatch window */}
-                  <div style={{ marginTop: '1rem', padding: '0.85rem 1rem', backgroundColor: '#f8faf9', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>Shipping from {storeName}</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 800, color: group.shipping_fee === 0 && !group.shipping_pending ? '#10b981' : '#1b2d2a' }}>
-                        {shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
-                      </span>
-                    </div>
-                    {group.shipping_window && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>
-                          <Calendar size={12} color="#64748b" />
-                          Ships: <strong style={{ color: '#1b2d2a' }}>{group.shipping_window.ships_on}</strong>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>
-                          <Truck size={12} color="#64748b" />
-                          Est. delivery: <strong style={{ color: '#1b2d2a' }}>{group.shipping_window.estimated_delivery}</strong>
-                        </div>
+                  {/* Next dispatch window */}
+                  {group.shipping_window && (
+                    <div style={{ marginTop: '1rem', padding: '0.85rem 1rem', backgroundColor: '#f8faf9', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>
+                        <Calendar size={12} color="#64748b" />
+                        Ships: <strong style={{ color: '#1b2d2a' }}>{group.shipping_window.ships_on}</strong>
                       </div>
-                    )}
-                  </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>
+                        <Truck size={12} color="#64748b" />
+                        Est. delivery: <strong style={{ color: '#1b2d2a' }}>{group.shipping_window.estimated_delivery}</strong>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -320,31 +278,22 @@ export default function Cart() {
                       <span>Items subtotal</span>
                       <span style={{ fontWeight: 700, color: '#1b2d2a' }}>₹{group.subtotal.toLocaleString()}</span>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#64748b', marginTop: '0.3rem' }}>
-                      <span>Shipping</span>
-                      <span style={{ fontWeight: 700, color: group.shipping_fee === 0 && !group.shipping_pending ? '#10b981' : '#1b2d2a' }}>
-                        {shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
-                      </span>
-                    </div>
                   </div>
                 );
               })}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: '#64748b', marginTop: '0.25rem' }}>
-                <span>Total Shipping</span>
-                <span style={{ fontWeight: 700, color: cart.shipping_total === 0 && !cart.shipping_pending ? '#10b981' : 'var(--bg-deep)' }}>
-                  {shippingFeeLabel(cart.shipping_total, cart.shipping_pending, 'COMPLIMENTARY')}
-                </span>
-              </div>
             </div>
 
             <div style={{ borderTop: '2px solid #000', paddingTop: '1.5rem', marginBottom: '2.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.1rem', fontWeight: 800 }}>Total Investment</span>
+                <span style={{ fontSize: '1.1rem', fontWeight: 800 }}>Subtotal</span>
                 <span style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--bg-deep)' }}>
-                  ₹{cart.grand_total.toLocaleString()}
+                  ₹{cart.subtotal.toLocaleString()}
                 </span>
               </div>
+              <p style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>
+                Shipping is calculated at checkout.
+              </p>
             </div>
 
             {outOfStockItems.length > 0 && (

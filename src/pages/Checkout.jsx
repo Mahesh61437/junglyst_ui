@@ -77,6 +77,12 @@ export default function Checkout() {
   // The cart as this order will be charged.
   const orderCart = applyPickup(cart, pickupSellerIds);
   const sellerGroups = orderCart?.seller_groups || {};
+  const sellerShippingLines = Object.entries(sellerGroups).map(([sellerId, group]) => ({
+    sellerId,
+    storeName: group.seller?.store_name || group.seller?.seller_profile?.store_name || group.seller?.full_name || 'Curator',
+    label: pickupSellerIds.includes(sellerId) ? 'SELF PICK-UP' : shippingFeeLabel(group.shipping_fee, group.shipping_pending),
+    isFree: group.shipping_fee === 0 && !group.shipping_pending,
+  }));
   const allPickup = pickupSellerIds.length > 0 && pickupSellerIds.length === Object.keys(sellerGroups).length;
   const deliveryBlocked = cart?.delivery_blocked;
   // Rows the server cart still holds but stock can't fulfil. They never appear in
@@ -986,6 +992,12 @@ export default function Checkout() {
                       : shippingLabel(orderCart.shipping_total, allPickup ? 'all' : 'none')}
                   </span>
                 </div>
+                {sellerShippingLines.length > 1 && sellerShippingLines.map(line => (
+                  <div key={line.sellerId} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.78rem', color: '#64748b', paddingLeft: '0.85rem', marginTop: '-0.25rem' }}>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{line.storeName}</span>
+                    <span style={{ fontWeight: 700, flexShrink: 0, color: line.isFree ? '#10b981' : '#475569' }}>{line.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -1159,17 +1171,12 @@ export default function Checkout() {
               <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#64748b', marginBottom: '0.75rem' }}>
                 Updated order
               </div>
-              {Object.entries(sellerGroups).map(([sid, group]) => {
-                const storeName = group.seller?.store_name || group.seller?.seller_profile?.store_name || group.seller?.full_name || 'Curator';
-                return (
-                  <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginBottom: '0.4rem' }}>
-                    <span>{storeName} shipping</span>
-                    <span style={{ fontWeight: 700, color: group.shipping_fee === 0 ? '#10b981' : '#1b2d2a' }}>
-                      {pickupSellerIds.includes(sid) ? 'SELF PICK-UP' : shippingFeeLabel(group.shipping_fee, group.shipping_pending)}
-                    </span>
-                  </div>
-                );
-              })}
+              {sellerShippingLines.map(line => (
+                <div key={line.sellerId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginBottom: '0.4rem' }}>
+                  <span>{line.storeName} shipping</span>
+                  <span style={{ fontWeight: 700, color: line.isFree ? '#10b981' : '#1b2d2a' }}>{line.label}</span>
+                </div>
+              ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#64748b', marginTop: '0.6rem', paddingTop: '0.6rem', borderTop: '1px dashed #e2e8f0' }}>
                 <span>Subtotal</span>
                 <span style={{ fontWeight: 700, color: '#1b2d2a' }}>₹{cart.subtotal.toLocaleString()}</span>

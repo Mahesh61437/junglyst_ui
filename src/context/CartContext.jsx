@@ -241,6 +241,10 @@ export const CartProvider = ({ children }) => {
         }
         return false;
       }
+    } else {
+      // Guests have no server cart to reload, so load a new seller's prices here
+      await fetchShippingConfigs([...cart.items, { product: { ...productData, id: productId } }]);
+      refreshDeliveryArea();
     }
     return true;
   };
